@@ -1,0 +1,18 @@
+{
+  "artifact_hashes": {
+    "bm25_sparse.pkl": "2252a2f7eaa194f266e74637054332a2e77aee00a1d8a075605eee31e0442ab6",
+    "chunks_metadata.json": "f766b3186e728481f8c82b21f6d206446a3f0bf0b79cf99c70d9aa0710c80d8f",
+    "faiss_dense.index": "94ea74e9c2029fc2e38b69d88877d5d78ae1b335c8ff00af53dec205d663e28f"
+  },
+  "chunk_count": 1275,
+  "embedding_dimension": 384,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "schema_version": 1,
+  "source_hashes": {
+    "RCOEM_BTech_CSE_Syllabus_Scheme.pdf": "b89e2ebf0ea367535316ca187b07343f393735a284e7c3fe72743dca77a5d7c0",
+    "RCOEM_CSE_Department_Course_Addendum.pdf": "9cc8b1bf2c5f07cf06f8610478357dad80e5a07b68a0e16bcef9bed6c9b67135",
+    "RCOEM_Examination_Manual.pdf": "9e7c0b891410b235a6e73b30944bf59d2950bbc745019dc04ff228f4cd685b2d",
+    "RCOEM_UG_Ordinance_Regulations.pdf": "a70ae158222573e56e3845a66cf6d3cc4249990db079d92253f0db27e2d40fed"
+  }
+}
