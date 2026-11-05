@@ -40,9 +40,283 @@ logging.basicConfig(level=logging.INFO)
 LOGGER = logging.getLogger(__name__)
 
 st.set_page_config(
-    page_title="Hybrid Retrieval QA — Document Assistant",
-    page_icon="📚",
+    page_title="Hybrid Retrieval QA | Document Intelligence",
     layout="wide",
+)
+
+st.markdown(
+    """
+    <style>
+    :root {
+        color-scheme: dark;
+        --canvas: #0b1120;
+        --surface: #111b2e;
+        --surface-raised: #152238;
+        --surface-input: #0c1628;
+        --line: #26364f;
+        --line-soft: rgba(148, 163, 184, 0.16);
+        --text: #e6edf7;
+        --muted: #9aaac0;
+        --blue: #3b82f6;
+        --blue-light: #93c5fd;
+        --green: #34d399;
+    }
+
+    html, body, [class*="css"] {
+        font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .stApp,
+    [data-testid="stAppViewContainer"] {
+        color: var(--text);
+        background:
+            radial-gradient(ellipse at 76% -12%, rgba(37, 99, 235, 0.14), transparent 36%),
+            var(--canvas);
+    }
+    [data-testid="stHeader"] {
+        background: rgba(11, 17, 32, 0.78);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    }
+    [data-testid="stMain"] .block-container {
+        max-width: 1540px;
+        padding-top: 2.1rem;
+        padding-bottom: 3rem;
+    }
+    section[data-testid="stSidebar"] {
+        background: #0e1727;
+        border-right: 1px solid var(--line-soft);
+    }
+    section[data-testid="stSidebar"] > div {
+        background: #0e1727;
+    }
+    [data-testid="stSidebar"] .block-container {
+        padding-top: 1.4rem;
+    }
+
+    /* Application identity */
+    .hero {
+        display: flex;
+        align-items: center;
+        gap: 1.15rem;
+        padding: 1.35rem 1.5rem;
+        margin: 0 0 1.6rem;
+        border: 1px solid rgba(96, 129, 177, 0.28);
+        border-radius: 20px;
+        background: linear-gradient(115deg, rgba(21, 34, 56, 0.96), rgba(14, 24, 41, 0.88));
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.16);
+    }
+    .hero-logo {
+        display: grid;
+        place-items: center;
+        flex: 0 0 54px;
+        width: 54px;
+        height: 54px;
+        border: 1px solid rgba(96, 165, 250, 0.4);
+        border-radius: 16px;
+        background: linear-gradient(145deg, rgba(37, 99, 235, 0.28), rgba(30, 64, 175, 0.12));
+    }
+    .hero-logo svg { width: 32px; height: 32px; }
+    .hero-copy { min-width: 0; }
+    .hero-kicker, .metric-kicker, .side-kicker {
+        color: var(--blue-light);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+    .hero-copy h1 {
+        margin: 0.16rem 0 0.25rem;
+        color: #f4f7fc;
+        font-size: clamp(1.55rem, 2.7vw, 2.15rem);
+        font-weight: 650;
+        letter-spacing: -0.035em;
+        line-height: 1.2;
+    }
+    .hero-copy p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.55;
+    }
+    .hero-status {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin-left: auto;
+        padding: 0.55rem 0.8rem;
+        flex: 0 0 auto;
+        color: #c4d2e4;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(12, 22, 40, 0.7);
+        font-size: 0.76rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+    }
+    .hero-status span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--green);
+        box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
+    }
+
+    /* Bordered containers are used as compact control and query panels. */
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        border: 1px solid var(--line) !important;
+        border-radius: 16px !important;
+        background: linear-gradient(145deg, rgba(17, 27, 46, 0.94), rgba(14, 23, 39, 0.94));
+        padding: 1rem 1.05rem;
+        margin-bottom: 0.8rem;
+    }
+    [data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"] {
+        padding: 0.95rem 0.9rem;
+        background: #111b2e;
+    }
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 {
+        color: #e6edf7;
+        font-size: 1.02rem;
+        font-weight: 650;
+        letter-spacing: -0.015em;
+    }
+    .side-kicker { margin-bottom: 0.3rem; }
+
+    /* Controls */
+    label, [data-testid="stWidgetLabel"] p {
+        color: #c7d2e2 !important;
+        font-weight: 550 !important;
+    }
+    [data-baseweb="select"] > div,
+    [data-baseweb="input"] > div,
+    [data-baseweb="textarea"] > div {
+        color: var(--text) !important;
+        background: var(--surface-input) !important;
+        border-color: #354764 !important;
+        border-radius: 11px !important;
+    }
+    [data-baseweb="select"] span,
+    [data-baseweb="input"] input,
+    [data-baseweb="textarea"] textarea {
+        color: var(--text) !important;
+    }
+    [data-baseweb="input"] input::placeholder,
+    [data-baseweb="textarea"] textarea::placeholder {
+        color: #73849d !important;
+    }
+    [data-baseweb="select"] > div:focus-within,
+    [data-baseweb="input"] > div:focus-within,
+    [data-baseweb="textarea"] > div:focus-within {
+        border-color: var(--blue) !important;
+        box-shadow: 0 0 0 1px var(--blue) !important;
+    }
+    [data-testid="stSlider"] [role="slider"] {
+        background: var(--blue) !important;
+        border-color: #bfdbfe !important;
+    }
+    [data-testid="stFileUploader"] section {
+        border: 1px dashed #425775;
+        border-radius: 13px;
+        background: rgba(12, 22, 40, 0.55);
+    }
+
+    /* Buttons and navigation */
+    [data-testid="stButton"] button {
+        min-height: 2.75rem;
+        border: 1px solid #354764 !important;
+        border-radius: 11px !important;
+        color: #e1e9f4 !important;
+        background: #17243a !important;
+        font-weight: 620 !important;
+        transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
+    }
+    [data-testid="stButton"] button:hover {
+        border-color: #53739e !important;
+        background: #1b2b45 !important;
+        transform: translateY(-1px);
+    }
+    [data-testid="stButton"] button[kind="primary"],
+    [data-testid="stButton"] button[data-testid="stBaseButton-primary"] {
+        min-height: 3.15rem;
+        border: 1px solid #4b91ff !important;
+        color: #ffffff !important;
+        background: linear-gradient(105deg, #2563eb, #3b82f6) !important;
+        box-shadow: 0 9px 24px rgba(37, 99, 235, 0.22);
+        font-size: 0.98rem;
+        font-weight: 680 !important;
+    }
+    [data-testid="stButton"] button[kind="primary"]:hover,
+    [data-testid="stButton"] button[data-testid="stBaseButton-primary"]:hover {
+        border-color: #93c5fd !important;
+        background: linear-gradient(105deg, #1d4ed8, #2563eb) !important;
+        box-shadow: 0 12px 28px rgba(37, 99, 235, 0.3);
+    }
+    [data-testid="stTabs"] [role="tab"] {
+        color: #91a1b7;
+        font-weight: 600;
+    }
+    [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+        color: #dbeafe !important;
+    }
+    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+        background: var(--blue) !important;
+    }
+
+    /* Status, metrics, and result surfaces */
+    [data-testid="stAlert"] {
+        border: 1px solid #2b4568;
+        border-radius: 13px;
+        color: #dce7f5;
+        background: #12223a;
+    }
+    [data-testid="stSidebar"] [data-testid="stAlert"] {
+        border-left: 3px solid var(--blue);
+        background: #12223a;
+    }
+    [data-testid="stSidebar"] [data-testid="stAlert"] p {
+        line-height: 1.5;
+    }
+    [data-testid="stMetric"] {
+        height: 100%;
+        padding: 1rem 1.05rem;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: linear-gradient(145deg, #152238, #111b2e);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+    [data-testid="stMetricLabel"] p {
+        color: #9fb0c6 !important;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+    [data-testid="stMetricValue"] {
+        color: #f1f6fc !important;
+        font-size: 1.65rem;
+        font-weight: 680;
+    }
+    .metric-kicker { margin: 0.8rem 0 0.65rem; }
+    [data-testid="stExpander"] {
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        background: rgba(17, 27, 46, 0.65);
+    }
+    [data-testid="stImage"] img { border-radius: 12px; }
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    h1, h2, h3 { color: #eaf0f8; letter-spacing: -0.02em; }
+    p, li { color: #c7d2e2; }
+
+    @media (max-width: 720px) {
+        .hero { align-items: flex-start; padding: 1rem; gap: 0.8rem; }
+        .hero-logo { flex-basis: 44px; width: 44px; height: 44px; border-radius: 13px; }
+        .hero-status { display: none; }
+        [data-testid="stMain"] .block-container { padding-top: 1.2rem; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -493,24 +767,43 @@ def build_benchmark_suite(chunks: list[dict[str, Any]], max_queries: int = 5) ->
 # ---------------------------------------------------------------------------
 # Streamlit UI
 # ---------------------------------------------------------------------------
-st.title("📚 Hybrid Dense-Sparse Retrieval QA System")
-st.caption(
-    "Upload domain-specific PDFs for source-cited answers. The application uses CPU inference; "
-    "new uploads are indexed dynamically and are isolated from the default sample corpus."
+st.markdown(
+    """
+    <div class="hero">
+        <div class="hero-logo" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M10 7.5h12l8 8v16a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2v-22a2 2 0 0 1 2-2Z" stroke="#93C5FD" stroke-width="1.8" stroke-linejoin="round"/>
+                <path d="M22 8v8h8M13 21h11M13 25.5h8" stroke="#DBEAFE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="27.5" cy="27.5" r="4.5" fill="#2563EB" stroke="#BFDBFE" stroke-width="1.5"/>
+                <path d="m31 31 3 3" stroke="#BFDBFE" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <div class="hero-copy">
+            <div class="hero-kicker">AI DOCUMENT INTELLIGENCE</div>
+            <h1>Hybrid Dense–Sparse Retrieval QA</h1>
+            <p>Ask questions across source documents, inspect cited passages, and compare retrieval configurations. CPU inference is used; uploaded PDFs are indexed dynamically and kept separate from the sample corpus.</p>
+        </div>
+        <div class="hero-status"><span></span>CPU inference</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
 with st.sidebar:
-    st.header("⚙️ Pipeline Configuration")
-    mode = st.selectbox("Retrieval Architecture", list(RETRIEVAL_MODES), index=3)
-    top_n = st.slider("Top-N Context Chunks", min_value=1, max_value=6, value=3)
-    st.divider()
-    st.subheader("📄 Upload Custom PDFs")
-    uploaded_files = st.file_uploader(
-        "Upload PDF document(s) to query exclusively:",
-        type=["pdf"],
-        accept_multiple_files=True,
-        help="When files are uploaded, the default data/ corpus is not searched.",
-    )
+    with st.container(border=True):
+        st.markdown('<div class="side-kicker">RETRIEVAL CONTROLS</div>', unsafe_allow_html=True)
+        st.header("Pipeline Configuration")
+        mode = st.selectbox("Retrieval Architecture", list(RETRIEVAL_MODES), index=3)
+        top_n = st.slider("Top-N Context Chunks", min_value=1, max_value=6, value=3)
+    with st.container(border=True):
+        st.markdown('<div class="side-kicker">DOCUMENT CORPUS</div>', unsafe_allow_html=True)
+        st.subheader("Upload Custom PDFs")
+        uploaded_files = st.file_uploader(
+            "Upload PDF document(s) to query exclusively:",
+            type=["pdf"],
+            accept_multiple_files=True,
+            help="When files are uploaded, the default data/ corpus is not searched.",
+        )
 
 active_pdf_dir: Path = SAMPLE_DIR
 chunks: list[dict[str, Any]] = []
@@ -552,7 +845,7 @@ try:
             )
         active_files = sorted({str(chunk["source"]) for chunk in chunks})
         st.sidebar.success(
-            "🟢 **Active corpus: current uploaded PDFs only**\n\n"
+            "**Active corpus: current uploaded PDFs only**\n\n"
             f"**Files ({len(active_files)}):** {', '.join(active_files)}\n\n"
             f"**Indexed chunks:** {len(chunks)}\n\n"
             "The default sample corpus is bypassed."
@@ -564,7 +857,7 @@ try:
                 chunks, bm25, dense_index = load_sample_indexes(signature)
             active_files = sorted({str(chunk["source"]) for chunk in chunks})
             st.sidebar.info(
-                "🔵 **Active corpus: default PDFs in data/**\n\n"
+                "**Active corpus: default PDFs in data/**\n\n"
                 f"**Files ({len(active_files)}):** {', '.join(active_files)}\n\n"
                 f"**Indexed chunks:** {len(chunks)}\n\n"
                 "Upload PDFs above to switch exclusively to your own documents."
@@ -585,44 +878,45 @@ except Exception as exc:
 if corpus_error is None and not corpus_ready:
     st.info("No searchable document corpus is active. Upload a text-based PDF to get started.")
 
-tab_qa, tab_benchmark = st.tabs(["🔍 Live Document QA & Visual PDF Verification", "📊 Live Retrieval Benchmark"])
+tab_qa, tab_benchmark = st.tabs(["Live Document QA & PDF Verification", "Live Retrieval Benchmark"])
 
 with tab_qa:
-    if uploaded_files:
-        st.markdown(f"**Currently querying only:** `{', '.join(active_files) if active_files else 'uploaded PDFs'}`")
-        query = st.text_input(
-            "Ask a question about the uploaded PDF document(s):",
-            placeholder="e.g., What are the main findings and supporting evidence?",
-            key="custom_query_input",
-            disabled=not corpus_ready,
-        )
-    else:
-        sample_queries = [
-            "Summarize the main topic of these documents.",
-            "What are the main findings or conclusions?",
-            "Which key definitions, rules, or requirements are stated?",
-            "What evidence or examples support the main point?",
-        ]
+    with st.container(border=True):
+        if uploaded_files:
+            st.markdown(f"**Currently querying only:** `{', '.join(active_files) if active_files else 'uploaded PDFs'}`")
+            query = st.text_input(
+                "Ask a question about the uploaded PDF document(s):",
+                placeholder="e.g., What are the main findings and supporting evidence?",
+                key="custom_query_input",
+                disabled=not corpus_ready,
+            )
+        else:
+            sample_queries = [
+                "Summarize the main topic of these documents.",
+                "What are the main findings or conclusions?",
+                "Which key definitions, rules, or requirements are stated?",
+                "What evidence or examples support the main point?",
+            ]
 
-        def sync_sample_query() -> None:
-            st.session_state["sample_query_input"] = st.session_state["sample_query_choice"]
+            def sync_sample_query() -> None:
+                st.session_state["sample_query_input"] = st.session_state["sample_query_choice"]
 
-        if "sample_query_choice" not in st.session_state:
-            st.session_state["sample_query_choice"] = sample_queries[0]
-        if "sample_query_input" not in st.session_state:
-            st.session_state["sample_query_input"] = sample_queries[0]
-        st.selectbox(
-            "Choose a generic example query or type your own below:",
-            sample_queries,
-            key="sample_query_choice",
-            on_change=sync_sample_query,
-            disabled=not corpus_ready,
-        )
-        query = st.text_input(
-            "Type your question:", key="sample_query_input", disabled=not corpus_ready
-        )
+            if "sample_query_choice" not in st.session_state:
+                st.session_state["sample_query_choice"] = sample_queries[0]
+            if "sample_query_input" not in st.session_state:
+                st.session_state["sample_query_input"] = sample_queries[0]
+            st.selectbox(
+                "Choose a generic example query or type your own below:",
+                sample_queries,
+                key="sample_query_choice",
+                on_change=sync_sample_query,
+                disabled=not corpus_ready,
+            )
+            query = st.text_input(
+                "Type your question:", key="sample_query_input", disabled=not corpus_ready
+            )
 
-    if st.button("🚀 Retrieve, Rerank & Synthesize Answer", type="primary", disabled=not corpus_ready):
+    if st.button("Retrieve, Rerank & Synthesize Answer", type="primary", disabled=not corpus_ready, use_container_width=True):
         if not query.strip():
             st.warning("Please enter a question first.")
         else:
@@ -659,6 +953,7 @@ with tab_qa:
                     st.subheader("Grounded Answer with Source Citations")
                     st.caption(f"Architecture: **{mode}** | Retrieval latency: **{latency_ms:.1f} ms**")
                     st.markdown(answer)
+                    st.markdown('<div class="metric-kicker">Retrieval diagnostics</div>', unsafe_allow_html=True)
                     metric1, metric2, metric3 = st.columns(3)
                     metric1.metric("Query-term overlap", f"{diagnostics['query_term_overlap']:.3f}")
                     metric2.metric("Distinct sources", str(diagnostics["source_count"]))
@@ -679,7 +974,7 @@ with tab_qa:
                 with right:
                     if results:
                         top_hit = results[0]
-                        st.subheader(f"📄 Source Verification: {top_hit['source']} (Page {top_hit['page']})")
+                        st.subheader(f"Source Verification: {top_hit['source']} (Page {top_hit['page']})")
                         image_bytes = render_highlighted_pdf_page(
                             active_pdf_dir, top_hit["source"], int(top_hit["page"]), top_hit["text"]
                         )
@@ -708,7 +1003,7 @@ with tab_benchmark:
         "This lightweight benchmark creates up to five pseudo-queries from passages in the currently active corpus "
         "and checks whether each sampled passage is retrieved. It is a smoke test, not a manually judged gold-standard evaluation."
     )
-    if st.button("▶️ Run Benchmark on Active PDFs", disabled=not corpus_ready):
+    if st.button("Run Benchmark on Active PDFs", disabled=not corpus_ready, use_container_width=True):
         benchmark_suite = build_benchmark_suite(chunks)
         if not benchmark_suite:
             st.info("There are not enough text passages to build a benchmark.")
