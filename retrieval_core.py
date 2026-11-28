@@ -21,7 +21,7 @@ RERANK_MODE = "Hybrid + Rerank"
 RETRIEVAL_MODES = (SPARSE_MODE, DENSE_MODE, HYBRID_MODE, RERANK_MODE)
 
 # Raw logits from cross-encoder/ms-marco-MiniLM-L-6-v2, before any sigmoid.
-CE_ABSTENTION_THRESHOLD = -3.5
+CE_ABSTENTION_THRESHOLD = -4.2
 CE_CHUNK_NOISE_FLOOR = -5.0  # Discard lower-ranked passages below this floor.
 # Cosine similarity from normalized all-MiniLM-L6-v2 embeddings in FAISS.
 DENSE_ABSTENTION_THRESHOLD = 0.25
