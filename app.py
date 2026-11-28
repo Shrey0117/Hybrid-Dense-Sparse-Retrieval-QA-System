@@ -16,6 +16,7 @@ import pickle
 import re
 import uuid
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 import faiss
@@ -27,12 +28,16 @@ from rank_bm25 import BM25Okapi
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
 from retrieval_core import (
-    DENSE_MODE,
+    BM25_ABSTENTION_THRESHOLD,
+    DENSE_ABSTENTION_THRESHOLD,
     HYBRID_MODE,
     RERANK_MODE,
     RETRIEVAL_MODES,
     SPARSE_MODE,
+    RelevanceDecision,
+    evaluate_relevance_guardrail,
     retrieve_passages,
+    score_top_passage,
     tokenize,
 )
 
@@ -428,10 +433,25 @@ def load_bi_encoder() -> SentenceTransformer:
     return SentenceTransformer(EMBEDDING_MODEL, device="cpu")
 
 
+class CrossEncoderResource:
+    def __init__(self) -> None:
+        self.model: CrossEncoder | None = None
+        self.lock = Lock()
+
+
 @st.cache_resource(show_spinner=False)
+def _cross_encoder_resource() -> CrossEncoderResource:
+    """Make an already loaded model available across Streamlit reruns."""
+    return CrossEncoderResource()
+
+
 def load_cross_encoder() -> CrossEncoder:
-    """Load the cross-encoder on CPU; it is used only for scoring/reranking."""
-    return CrossEncoder(RERANKER_MODEL, device="cpu")
+    """Load the cross-encoder on demand and publish it after successful creation."""
+    resource = _cross_encoder_resource()
+    with resource.lock:
+        if resource.model is None:
+            resource.model = CrossEncoder(RERANKER_MODEL, device="cpu")
+        return resource.model
 
 
 def chunk_and_index_directory(
@@ -691,12 +711,6 @@ def synthesize_answer(
                 sentences.append((sentence, str(result["source"]), int(result["page"])))
 
     method = "keyword-overlap extractive"
-    if cross_encoder is None:
-        try:
-            cross_encoder = load_cross_encoder()
-        except Exception:
-            LOGGER.exception("Cross-encoder unavailable; using lexical sentence ranking")
-
     ranked: list[tuple[float, str, str, int]] = []
     if sentences and cross_encoder is not None:
         try:
@@ -762,6 +776,28 @@ def build_benchmark_suite(chunks: list[dict[str, Any]], max_queries: int = 5) ->
         if query:
             suite.append({"query": query, "target_id": int(chunk["id"])})
     return suite
+
+
+def _format_relevance_score(score: float | None) -> str:
+    return f"{score:.3f}" if score is not None and math.isfinite(score) else "unavailable"
+
+
+def relevance_diagnostic_summary(decision: RelevanceDecision) -> str:
+    """Show the deciding score and any underlying hybrid signals."""
+    summary = (
+        f"Signal `{decision.signal_name}` · Top score {_format_relevance_score(decision.top_score)}"
+        f" · Threshold {_format_relevance_score(decision.threshold)}"
+    )
+    if decision.signal_name == "hybrid_underlying_signals" or (
+        decision.max_dense_cosine is not None or decision.max_bm25 is not None
+    ):
+        summary += (
+            f" · Max cosine {_format_relevance_score(decision.max_dense_cosine)}"
+            f" (≥ {DENSE_ABSTENTION_THRESHOLD:.3f})"
+            f" · Max BM25 {_format_relevance_score(decision.max_bm25)}"
+            f" (> {BM25_ABSTENTION_THRESHOLD:.3f})"
+        )
+    return summary
 
 
 # ---------------------------------------------------------------------------
@@ -925,15 +961,12 @@ with tab_qa:
                     bi_encoder = None
                     if mode != SPARSE_MODE:
                         bi_encoder = load_bi_encoder()
-                    cross_encoder = None
-                    try:
-                        # Used for reranking and local extractive sentence selection.
-                        cross_encoder = load_cross_encoder()
-                    except Exception:
-                        LOGGER.exception("Cross-encoder could not be loaded")
-                        st.warning(
-                            "The cross-encoder is unavailable. Reranking/answer sentence selection will use a fallback."
-                        )
+                    cross_encoder = _cross_encoder_resource().model
+                    if mode == RERANK_MODE and cross_encoder is None:
+                        try:
+                            cross_encoder = load_cross_encoder()
+                        except Exception:
+                            LOGGER.exception("Cross-encoder could not be loaded")
                     results, latency_ms = retrieve_passages(
                         query,
                         chunks,
@@ -944,36 +977,67 @@ with tab_qa:
                         bi_encoder=bi_encoder,
                         cross_encoder=cross_encoder,
                     )
-                    answer, diagnostics = synthesize_answer(query, results, cross_encoder)
+                    decision = evaluate_relevance_guardrail(query, results, mode)
+                    rerank_fallback = any(result.get("_rerank_fallback") for result in results)
+                    if rerank_fallback:
+                        cross_encoder = None
+                    if decision.is_relevant and mode in (SPARSE_MODE, HYBRID_MODE) and cross_encoder is not None:
+                        try:
+                            verification_logit = score_top_passage(query, decision.kept_passages[0], cross_encoder)
+                        except Exception:
+                            LOGGER.exception("Optional cross-encoder relevance verification failed")
+                            cross_encoder = None
+                        else:
+                            decision = evaluate_relevance_guardrail(
+                                query, results, mode, verification_logit=verification_logit
+                            )
+                    if decision.is_relevant:
+                        answer, diagnostics = synthesize_answer(query, decision.kept_passages, cross_encoder)
 
-                if any(result.get("_rerank_fallback") for result in results):
-                    st.warning("Cross-encoder reranking failed; results are shown in RRF fused order instead.")
+                if rerank_fallback:
+                    st.warning("Cross-encoder reranking was unavailable. Retrieval used RRF fused order.")
                 left, right = st.columns([1.15, 1])
+                original_ranks = {result["id"]: rank for rank, result in enumerate(results, start=1)}
                 with left:
                     st.subheader("Grounded Answer with Source Citations")
                     st.caption(f"Architecture: **{mode}** | Retrieval latency: **{latency_ms:.1f} ms**")
-                    st.markdown(answer)
-                    st.markdown('<div class="metric-kicker">Retrieval diagnostics</div>', unsafe_allow_html=True)
-                    metric1, metric2, metric3 = st.columns(3)
-                    metric1.metric("Query-term overlap", f"{diagnostics['query_term_overlap']:.3f}")
-                    metric2.metric("Distinct sources", str(diagnostics["source_count"]))
-                    metric3.metric("Retrieval latency", f"{latency_ms:.1f} ms")
-                    st.caption(
-                        f"Synthesis method: {diagnostics['synthesis_method']}. Query-term overlap is a simple diagnostic, "
-                        "not a calibrated relevance score; no ARES/faithfulness evaluation is computed."
-                    )
-                    st.subheader("Top Retrieved Context")
-                    if not results:
-                        st.info("No passages were retrieved for this question.")
-                    for rank, result in enumerate(results, start=1):
-                        with st.expander(
-                            f"Rank #{rank} — {result['source']} (Page {result['page']}) | Score: {result['score']:.4f}",
-                            expanded=(rank == 1),
-                        ):
-                            st.write(result["text"])
+                    if decision.is_relevant:
+                        st.markdown(answer)
+                        st.markdown('<div class="metric-kicker">Retrieval diagnostics</div>', unsafe_allow_html=True)
+                        metric1, metric2, metric3 = st.columns(3)
+                        metric1.metric("Query-term overlap", f"{diagnostics['query_term_overlap']:.3f}")
+                        metric2.metric("Distinct sources", str(diagnostics["source_count"]))
+                        metric3.metric("Retrieval latency", f"{latency_ms:.1f} ms")
+                        st.caption(
+                            f"Synthesis method: {diagnostics['synthesis_method']}. Query-term overlap is a simple diagnostic, "
+                            "not a calibrated relevance score; no ARES/faithfulness evaluation is computed."
+                        )
+                        st.subheader("Top Retrieved Context")
+                        for result in decision.kept_passages:
+                            rank = original_ranks[result["id"]]
+                            with st.expander(
+                                f"Rank #{rank} — {result['source']} (Page {result['page']}) | Score: {result['score']:.4f}",
+                                expanded=(rank == 1),
+                            ):
+                                st.write(result["text"])
+                    else:
+                        st.info(
+                            "No relevant evidence was found in the active documents for this query. "
+                            "Please rephrase using terms from the active PDFs or upload a document covering this topic."
+                        )
+                        st.caption(relevance_diagnostic_summary(decision))
+                    if decision.rejected_passages:
+                        with st.expander("Diagnostic: Rejected Low-Confidence Candidates", expanded=False):
+                            for result in decision.rejected_passages:
+                                rank = original_ranks[result["id"]]
+                                st.caption(
+                                    f"Rank #{rank} · {result['source']} (Page {result['page']}) "
+                                    f"· Score {result['score']:.4f}"
+                                )
+                                st.write(result["text"])
                 with right:
-                    if results:
-                        top_hit = results[0]
+                    if decision.is_relevant:
+                        top_hit = decision.kept_passages[0]
                         st.subheader(f"Source Verification: {top_hit['source']} (Page {top_hit['page']})")
                         image_bytes = render_highlighted_pdf_page(
                             active_pdf_dir, top_hit["source"], int(top_hit["page"]), top_hit["text"]
@@ -987,7 +1051,8 @@ with tab_qa:
                         else:
                             st.info("The source page preview could not be rendered; see the cited text passage instead.")
                     else:
-                        st.info("Source preview appears when at least one passage is retrieved.")
+                        st.subheader("Source Verification")
+                        st.info("PDF preview and highlighting are unavailable because no passage met the relevance threshold.")
             except Exception as exc:
                 LOGGER.exception("Question answering failed")
                 st.error(
