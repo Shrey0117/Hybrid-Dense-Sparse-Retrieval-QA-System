@@ -336,7 +336,7 @@ ARTIFACT_PATHS = (CHUNKS_PATH, BM25_PATH, FAISS_PATH)
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 EMBEDDING_DIMENSION = 384  # all-MiniLM-L6-v2 output dimensionality
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 
 UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
 
