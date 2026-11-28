@@ -664,7 +664,7 @@ def synthesize_answer(
     context_tokens = set(tokenize(context_text))
     overlap = len(q_tokens & context_tokens) / max(1, len(q_tokens))
 
-    api_key = get_secret("GROQ_API_KEY")
+    api_key = st.secrets.get("GROQ_API_KEY", "")
     if api_key:
         try:
             from groq import Groq
